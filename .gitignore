@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.streamlit/secrets.toml
+.pytest_cache/
+*.keras
+*.h5
+PortableGit/
+PortableGit-*.exe
+dataset/
+*.pt
+*.pth
+*.onnx
+*.safetensors

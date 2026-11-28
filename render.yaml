@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: dr-detection-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: HF_MODEL_ID
+        value: Aldahmashi/DR-EfficientNetB0
+      - key: HF_MODEL_FILENAME
+        value: final_model.keras
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: MAX_IMAGE_SIZE_MB
+        value: "10"
+      - key: API_KEY
+        sync: false
