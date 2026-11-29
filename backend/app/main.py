@@ -123,7 +123,7 @@ def health_check() -> dict:
 async def predict_dr(
     file: UploadFile = File(..., description="Retinal fundus image (JPG, PNG, WEBP)"),
     include_gradcam: bool = Query(
-        default=True,
+        default=False,
         description="Whether to compute and return a Grad-CAM overlay PNG (base64).",
     ),
     service: DRModelService = Depends(get_model_service),
@@ -172,7 +172,7 @@ async def predict_dr(
 )
 async def generate_report(
     file: UploadFile = File(..., description="Retinal fundus image (JPG, PNG, WEBP)"),
-    include_gradcam: bool = Query(default=True),
+    include_gradcam: bool = Query(default=False),
     report_id: str = Query(default="DR-REPORT"),
     timestamp_utc: str = Query(default=""),
     service: DRModelService = Depends(get_model_service),

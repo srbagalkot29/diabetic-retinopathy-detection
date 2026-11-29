@@ -15,7 +15,7 @@ export function usePrediction() {
     timestampUtc: null,
   })
 
-  const run = useCallback(async (file, includeGradcam = true) => {
+  const run = useCallback(async (file, includeGradcam = false) => {
     const reportId     = makeReportId()
     const timestampUtc = new Date().toUTCString().replace(' GMT', ' UTC')
     setState({ status: 'loading', result: null, error: null, reportId, timestampUtc })

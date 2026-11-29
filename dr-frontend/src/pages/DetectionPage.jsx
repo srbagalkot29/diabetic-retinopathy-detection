@@ -59,7 +59,7 @@ export default function DetectionPage() {
   const handleAnalyze = async () => {
     if (!file) return
     try {
-      const { data, reportId: rid, timestampUtc: ts } = await run(file, true)
+      const { data, reportId: rid, timestampUtc: ts } = await run(file, false)
       setHistory(h => [{
         reportId: rid,
         ts,
@@ -123,7 +123,7 @@ export default function DetectionPage() {
 
           {status === 'loading' && (
             <div className="text-xs text-slate-500 text-center animate-pulse">
-              Running EfficientNetB0 inference + Grad-CAM — this may take 10–30 s…
+              Running EfficientNetB0 inference — this may take a little time…
             </div>
           )}
         </div>

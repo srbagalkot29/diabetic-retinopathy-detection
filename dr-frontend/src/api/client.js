@@ -21,7 +21,7 @@ export async function fetchHealth() {
   return res.json()
 }
 
-export async function predict(file, includeGradcam = true) {
+export async function predict(file, includeGradcam = false) {
   if (!API_BASE_URL) throw new Error('VITE_API_URL is not configured. Set VITE_API_URL in your Netlify environment variables.')
   const form = new FormData()
   form.append('file', file)
@@ -43,7 +43,7 @@ export async function predict(file, includeGradcam = true) {
   return res.json()
 }
 
-export async function generateReport(file, reportId, timestampUtc, includeGradcam = true) {
+export async function generateReport(file, reportId, timestampUtc, includeGradcam = false) {
   if (!API_BASE_URL) throw new Error('VITE_API_URL is not configured.')
   const form = new FormData()
   form.append('file', file)
