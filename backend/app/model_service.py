@@ -84,34 +84,39 @@ class DRModelService:
         )
 
     @staticmethod
+    
     def preprocess_image(image_bytes: bytes) -> Tuple[Image.Image, np.ndarray]:
-        """Decode image bytes in memory and apply exact model preprocessing.
-
-        Per Aldahmashi/DR-EfficientNetB0 model card:
-        - Convert to RGB
-        - Resize to 224x224
-        - Cast to float32 in [0, 255] (the Keras model includes internal
-          Rescaling(1/255) and per-channel Normalization layers)
-        """
+        """Decode and preprocess a retinal image for EfficientNetB0."""
         try:
-            pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+            with Image.open(io.BytesIO(image_bytes)) as source:
+                pil_img = source.convert("RGB")
+
+            resized_img = pil_img.resize(
+                INPUT_SIZE,
+                Image.Resampling.BILINEAR,
+            )
+            pil_img.close()
+
+            arr = np.asarray(resized_img, dtype=np.float32)
+            arr = np.expand_dims(arr, axis=0)
+
+            return resized_img, arr
+
         except (UnidentifiedImageError, OSError) as exc:
             raise ValueError("Invalid or corrupted image file.") from exc
 
-        resized_img = pil_img.resize(INPUT_SIZE, Image.Resampling.BILINEAR)
-        arr = np.expand_dims(np.array(resized_img, dtype=np.float32), axis=0)
-        return resized_img, arr
 
     def predict(
-        self, image_bytes: bytes, include_gradcam: bool = True
+        self, image_bytes: bytes, include_gradcam: bool = False
     ) -> Dict[str, Any]:
         """Run inference on an in-memory retinal image."""
         if self.model is None:
             raise RuntimeError("Model is not loaded.")
 
         resized_img, img_array = self.preprocess_image(image_bytes)
-        raw_preds = self.model.predict(img_array, verbose=0)
-        probs = np.asarray(raw_preds[0], dtype=np.float64)
+        raw_preds = self.model(img_array, training=False)
+        probs = np.asarray(raw_preds[0], dtype=np.float32)
+        del raw_preds
 
         # Normalize defensively in case of floating-point drift
         prob_sum = float(np.sum(probs))
