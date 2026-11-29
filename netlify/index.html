@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diabetic Retinopathy AI Screening</title>
+  <meta name="description" content="Educational AI tool for Diabetic Retinopathy severity grading using a pretrained EfficientNetB0 model (APTOS 2019). Not for clinical use." />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================
+       DESIGN TOKENS & RESET
+    ========================================================= */
+    :root {
+      --brand-primary: #0F766E;
+      --brand-primary-light: #CCFBF1;
+      --brand-hover: #0D6B63;
+      --text-heading: #0F172A;
+      --text-body: #1E293B;
+      --text-muted: #64748B;
+      --text-subtle: #94A3B8;
+      --border: #E2E8F0;
+      --border-mid: #CBD5E1;
+      --bg-page: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --bg-inset: #F1F5F9;
+      --shadow-sm: 0 1px 3px rgba(15,23,42,.07), 0 1px 2px rgba(15,23,42,.04);
+      --shadow-md: 0 4px 16px rgba(15,23,42,.09);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --danger: #DC2626;
+      --danger-bg: #FEF2F2;
+      --danger-border: #FECACA;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-body);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* =========================================================
+       HEADER / NAV
+    ========================================================= */
+    .site-header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: var(--shadow-sm);
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text-heading);
+      text-decoration: none;
+    }
+    .logo svg { flex-shrink: 0; }
+    .header-badge {
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--brand-primary-light);
+      color: var(--brand-primary);
+      padding: 2px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* =========================================================
+       STATUS BAR
+    ========================================================= */
+    #statusBar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid;
+      cursor: default;
+      transition: all 0.2s;
+    }
+    #statusBar.loading { color:#CA8A04; background:#FEFCE8; border-color:#FDE68A; }
+    #statusBar.healthy { color:#15803D; background:#F0FDF4; border-color:#BBF7D0; }
+    #statusBar.error   { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-border); }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot.loading { background:#CA8A04; animation: pulse 1.4s ease-in-out infinite; }
+    .dot.healthy { background:#15803D; }
+    .dot.error   { background: var(--danger); }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.35;} }
+
+    /* =========================================================
+       PAGE LAYOUT
+    ========================================================= */
+    .page-wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+
+    .page-title {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text-heading);
+      margin-bottom: 6px;
+    }
+    .page-subtitle {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      max-width: 680px;
+    }
+
+    /* =========================================================
+       DISCLAIMER
+    ========================================================= */
+    .disclaimer {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      border-left: 4px solid var(--danger);
+      border-radius: var(--radius-sm);
+      padding: 14px 18px;
+      font-size: 0.875rem;
+      color: #7F1D1D;
+      line-height: 1.55;
+      margin-bottom: 28px;
+    }
+    .disclaimer strong { font-weight: 700; }
+
+    /* =========================================================
+       TWO-COLUMN LAYOUT
+    ========================================================= */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 28px;
+      align-items: start;
+    }
+    @media (max-width: 768px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    /* =========================================================
+       CARD
+    ========================================================= */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-heading);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title .num {
+      background: var(--brand-primary);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* =========================================================
+       UPLOAD ZONE
+    ========================================================= */
+    .upload-zone {
+      border: 2px dashed var(--border-mid);
+      border-radius: var(--radius);
+      padding: 32px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--brand-primary);
+      background: #F0FDFA;
+    }
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%;
+    }
+    .upload-icon { font-size: 2.4rem; margin-bottom: 10px; }
+    .upload-hint {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    #imagePreview {
+      width: 100%;
+      border-radius: var(--radius-sm);
+      display: none;
+      margin-top: 16px;
+      object-fit: cover;
+      max-height: 300px;
+      border: 1px solid var(--border);
+    }
+
+    .file-info {
+      font-size: 0.82rem;
+      color: var(--text-subtle);
+      margin-top: 10px;
+      display: none;
+    }
+
+    /* =========================================================
+       BUTTONS
+    ========================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 20px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.08s, opacity 0.15s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .btn-primary {
+      background: var(--brand-primary);
+      color: #fff;
+      width: 100%;
+      margin-top: 14px;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
+    .btn-outline {
+      background: transparent;
+      color: var(--brand-primary);
+      border: 1px solid var(--brand-primary);
+      width: 100%;
+      margin-top: 10px;
+    }
+    .btn-outline:hover:not(:disabled) { background: #F0FDFA; }
+    .btn-secondary {
+      background: var(--bg-inset);
+      color: var(--text-body);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      padding: 7px 14px;
+    }
+    .btn-secondary:hover:not(:disabled) { background: var(--border); }
+
+    /* =========================================================
+       SPINNER
+    ========================================================= */
+    .spinner {
+      display: none;
+      width: 18px; height: 18px;
+      border: 2.5px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* =========================================================
+       RESULT PANEL
+    ========================================================= */
+    #resultPanel { display: none; }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .grade-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+    .report-id {
+      font-size: 0.78rem;
+      color: var(--text-subtle);
+    }
+
+    .result-meta {
+      background: var(--bg-inset);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .result-meta p { font-size: 0.88rem; margin-bottom: 6px; }
+    .result-meta p:last-child { margin-bottom: 0; }
+    .result-meta strong { color: var(--text-heading); }
+
+    /* =========================================================
+       PROB BARS
+    ========================================================= */
+    .prob-section h4 {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-heading);
+      margin-bottom: 12px;
+    }
+    .prob-row { margin-bottom: 10px; }
+    .prob-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-body);
+      margin-bottom: 4px;
+    }
+    .prob-track {
+      height: 10px;
+      background: var(--bg-inset);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .prob-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.6s cubic-bezier(.4,0,.2,1);
+    }
+
+    /* =========================================================
+       GRADCAM SECTION
+    ========================================================= */
+    #gradcamSection {
+      margin-top: 28px;
+      display: none;
+    }
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-heading);
+      margin-bottom: 6px;
+    }
+    .section-caption {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+    .gradcam-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 540px) { .gradcam-grid { grid-template-columns: 1fr; } }
+    .gradcam-img-wrap { position: relative; }
+    .gradcam-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .gradcam-img-wrap img {
+      width: 100%;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    /* =========================================================
+       HISTORY TABLE
+    ========================================================= */
+    #historySection {
+      margin-top: 36px;
+      display: none;
+    }
+    .hist-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      white-space: nowrap;
+    }
+    thead { background: var(--bg-inset); }
+    thead th {
+      padding: 12px 16px;
+      font-weight: 600;
+      color: var(--text-heading);
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #F8FAFC; }
+    tbody td { padding: 11px 16px; color: var(--text-body); }
+
+    /* =========================================================
+       SEVERITY LEGEND (bottom info)
+    ========================================================= */
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 10px;
+      margin-top: 28px;
+    }
+    .legend-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .legend-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .legend-meaning {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* =========================================================
+       FOOTER
+    ========================================================= */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      background: var(--bg-card);
+      padding: 20px 24px;
+      margin-top: 48px;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-subtle);
+    }
+    .site-footer a { color: var(--brand-primary); text-decoration: none; }
+    .site-footer a:hover { text-decoration: underline; }
+
+    /* =========================================================
+       TOAST NOTIFICATION
+    ========================================================= */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: var(--text-heading);
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      z-index: 999;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+      max-width: 340px;
+    }
+    #toast.visible { opacity: 1; transform: translateY(0); }
+    #toast.error { background: var(--danger); }
+    #toast.success { background: #15803D; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="site-header">
+  <div class="header-inner">
+    <a href="/" class="logo">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+        <circle cx="13" cy="13" r="13" fill="#0F766E"/>
+        <circle cx="13" cy="13" r="8" fill="#134E4A"/>
+        <circle cx="13" cy="13" r="4" fill="#99F6E4"/>
+        <circle cx="13" cy="13" r="2" fill="#0F172A"/>
+      </svg>
+      DR Screening AI
+    </a>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+      <div id="statusBar" class="loading">
+        <div class="dot loading" id="statusDot"></div>
+        <span id="statusText">Connecting to backend...</span>
+      </div>
+      <span class="header-badge">Educational Only</span>
+    </div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<main class="page-wrap">
+  <h1 class="page-title">Diabetic Retinopathy Detection Dashboard</h1>
+  <p class="page-subtitle">
+    Upload a retinal fundus photograph to grade Diabetic Retinopathy (DR) severity across
+    5 clinical classes using a pretrained <strong>EfficientNetB0</strong> model
+    (<a href="https://huggingface.co/Aldahmashi/DR-EfficientNetB0" target="_blank" rel="noopener">Aldahmashi/DR-EfficientNetB0</a>)
+    fine-tuned on <strong>APTOS 2019</strong>.
+  </p>
+
+  <!-- DISCLAIMER -->
+  <div class="disclaimer">
+    <strong>⚠ Medical &amp; Educational Use Disclaimer:</strong>
+    This application is strictly for <strong>educational and research purposes</strong>.
+    The model (<code>Aldahmashi/DR-EfficientNetB0</code>) achieved 72% overall accuracy on 550
+    APTOS 2019 validation images (Macro F1: 0.57). It is <strong>not</strong> a certified medical
+    device and must <strong>not</strong> be used for clinical diagnosis or treatment decisions.
+    Always consult a qualified ophthalmologist.
+  </div>
+
+  <!-- UPLOAD + RESULT -->
+  <div class="two-col">
+
+    <!-- LEFT: UPLOAD -->
+    <div class="card">
+      <div class="card-title">
+        <span class="num">1</span>
+        Upload Retinal Fundus Image
+      </div>
+
+      <div class="upload-zone" id="dropZone">
+        <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" aria-label="Upload retinal fundus image" />
+        <div class="upload-icon">🔬</div>
+        <div style="font-size:0.95rem;font-weight:600;color:var(--text-body);">Drop image here or click to browse</div>
+        <div class="upload-hint">JPG, PNG, WEBP · Max 10 MB</div>
+      </div>
+
+      <img id="imagePreview" alt="Uploaded fundus preview" />
+      <div class="file-info" id="fileInfo"></div>
+
+      <button class="btn btn-primary" id="analyzeBtn" disabled>
+        <div class="spinner" id="btnSpinner"></div>
+        <span id="btnLabel">Run DR Screening Analysis</span>
+      </button>
+    </div>
+
+    <!-- RIGHT: RESULTS -->
+    <div class="card">
+      <div class="card-title">
+        <span class="num">2</span>
+        Screening Results &amp; Probabilities
+      </div>
+
+      <div id="emptyResult" style="color:var(--text-muted);font-size:0.9rem;padding:40px 0;text-align:center;">
+        <div style="font-size:2rem;margin-bottom:12px;">📊</div>
+        Results, class probabilities, Grad-CAM and PDF export will appear here after analysis.
+      </div>
+
+      <div id="resultPanel">
+        <div class="result-header">
+          <div id="gradePill" class="grade-pill"></div>
+          <div class="report-id">Report ID: <strong id="reportId"></strong></div>
+        </div>
+
+        <div class="result-meta">
+          <p><strong>Clinical Meaning:</strong> <span id="clinicalMeaning"></span></p>
+          <p><strong>Model Confidence:</strong> <span id="confidenceScore"></span></p>
+          <p><strong>Timestamp (UTC):</strong> <span id="predTimestamp"></span></p>
+        </div>
+
+        <div class="prob-section" id="probSection"></div>
+
+        <button class="btn btn-outline" id="downloadPdfBtn" disabled>
+          ⬇ Download PDF Screening Report
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GRAD-CAM SECTION -->
+  <div id="gradcamSection">
+    <h2 class="section-title">3. Grad-CAM Model Attention Visualization</h2>
+    <p class="section-caption">
+      Highlights the spatial regions in the 224×224 fundus input that most strongly
+      influenced the EfficientNetB0 prediction.
+    </p>
+    <div class="gradcam-grid">
+      <div class="gradcam-img-wrap">
+        <div class="gradcam-label">Original Fundus Image</div>
+        <img id="origImgGradcam" src="" alt="Original fundus image" />
+      </div>
+      <div class="gradcam-img-wrap">
+        <div class="gradcam-label">Grad-CAM Attention Overlay</div>
+        <img id="gradcamImg" src="" alt="Grad-CAM heatmap overlay" />
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="historySection">
+    <div class="hist-header">
+      <h2 class="section-title" style="margin:0;">4. Session Prediction History</h2>
+      <button class="btn btn-secondary" id="clearHistBtn">Clear History</button>
+    </div>
+    <div class="table-wrap">
+      <table id="historyTable">
+        <thead>
+          <tr>
+            <th>Report ID</th>
+            <th>Timestamp (UTC)</th>
+            <th>Image</th>
+            <th>Grade</th>
+            <th>Severity</th>
+            <th>Confidence</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SEVERITY LEGEND -->
+  <div style="margin-top:36px;">
+    <h2 class="section-title">DR Severity Classification Guide</h2>
+    <p class="section-caption" style="margin-bottom:0;">
+      The model outputs probabilities across these 5 ETDRS-aligned severity grades.
+    </p>
+    <div class="legend-grid" id="legendGrid"></div>
+  </div>
+
+</main>
+
+<!-- FOOTER -->
+<footer class="site-footer">
+  <p>
+    Model: <a href="https://huggingface.co/Aldahmashi/DR-EfficientNetB0" target="_blank" rel="noopener">Aldahmashi/DR-EfficientNetB0</a>
+    · Dataset: APTOS 2019 · License: MIT ·
+    <strong>Not for clinical use.</strong>
+  </p>
+</footer>
+
+<!-- TOAST -->
+<div id="toast" role="alert" aria-live="assertive"></div>
+
+<!-- ============================================================
+     APPLICATION SCRIPT
+============================================================= -->
+<script>
+  'use strict';
+
+  /* ——————————————————————————————————————————
+     CONFIGURATION
+  —————————————————————————————————————————— */
+  // Replace with your deployed Render/Cloud Run HTTPS URL.
+  // On Netlify: set VITE_BACKEND_API_URL env var or edit this directly.
+  const BACKEND_URL = (window._ENV && window._ENV.BACKEND_API_URL)
+    || 'https://YOUR-DEPLOYED-BACKEND.onrender.com';
+
+  const SEVERITY = [
+    { grade: 0, label: 'No DR',         color: '#15803D', bg: '#DCFCE7', meaning: 'No signs of diabetic retinopathy' },
+    { grade: 1, label: 'Mild',          color: '#A16207', bg: '#FEF9C3', meaning: 'Microaneurysms only' },
+    { grade: 2, label: 'Moderate',      color: '#C2410C', bg: '#FFEDD5', meaning: 'More than microaneurysms, less than severe' },
+    { grade: 3, label: 'Severe',        color: '#B91C1C', bg: '#FEE2E2', meaning: 'Extensive hemorrhages, venous beading' },
+    { grade: 4, label: 'Proliferative', color: '#7F1D1D', bg: '#FECACA', meaning: 'Neovascularization or vitreous hemorrhage' },
+  ];
+
+  /* ——————————————————————————————————————————
+     STATE
+  —————————————————————————————————————————— */
+  let currentFile = null;
+  let currentFileURL = null;
+  let latestPrediction = null;
+  let sessionHistory = [];
+
+  /* ——————————————————————————————————————————
+     DOM REFS
+  —————————————————————————————————————————— */
+  const $ = id => document.getElementById(id);
+  const statusBar  = $('statusBar');
+  const statusDot  = $('statusDot');
+  const statusText = $('statusText');
+  const fileInput  = $('fileInput');
+  const dropZone   = $('dropZone');
+  const preview    = $('imagePreview');
+  const fileInfo   = $('fileInfo');
+  const analyzeBtn = $('analyzeBtn');
+  const btnSpinner = $('btnSpinner');
+  const btnLabel   = $('btnLabel');
+  const emptyResult   = $('emptyResult');
+  const resultPanel   = $('resultPanel');
+  const gradcamSection = $('gradcamSection');
+  const historySection = $('historySection');
+  const toast = $('toast');
+
+  /* ——————————————————————————————————————————
+     TOAST
+  —————————————————————————————————————————— */
+  let toastTimer = null;
+  function showToast(msg, type = 'default', ms = 3600) {
+    toast.textContent = msg;
+    toast.className = type !== 'default' ? `visible ${type}` : 'visible';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), ms);
+  }
+
+  /* ——————————————————————————————————————————
+     UUID
+  —————————————————————————————————————————— */
+  function uuid8() {
+    return (Math.random().toString(36).slice(2, 6) +
+            Math.random().toString(36).slice(2, 6)).toUpperCase();
+  }
+
+  /* ——————————————————————————————————————————
+     HEALTH CHECK
+  —————————————————————————————————————————— */
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${BACKEND_URL}/health`, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json();
+      if (d.model_loaded) {
+        setStatus('healthy', '✔ Backend online · Model ready');
+      } else {
+        setStatus('loading', '⏳ Backend online · Model loading…');
+        setTimeout(checkHealth, 5000);
+      }
+    } catch (e) {
+      setStatus('error', '✖ Backend unreachable – check deployment');
+    }
+  }
+
+  function setStatus(type, text) {
+    statusBar.className = type;
+    statusDot.className = `dot ${type}`;
+    statusText.textContent = text;
+  }
+
+  /* ——————————————————————————————————————————
+     FILE HANDLING
+  —————————————————————————————————————————— */
+  fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  function handleFile(file) {
+    if (!file) return;
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      showToast('Please upload a JPG, PNG, or WEBP image.', 'error');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Image exceeds 10 MB limit.', 'error');
+      return;
+    }
+    currentFile = file;
+    if (currentFileURL) URL.revokeObjectURL(currentFileURL);
+    currentFileURL = URL.createObjectURL(file);
+    preview.src = currentFileURL;
+    preview.style.display = 'block';
+    fileInfo.textContent = `${file.name}  ·  ${(file.size / 1024).toFixed(0)} KB  ·  ${file.type}`;
+    fileInfo.style.display = 'block';
+    analyzeBtn.disabled = false;
+    // Reset results
+    emptyResult.style.display = 'block';
+    resultPanel.style.display = 'none';
+    gradcamSection.style.display = 'none';
+    latestPrediction = null;
+    $('downloadPdfBtn').disabled = true;
+  }
+
+  /* ——————————————————————————————————————————
+     ANALYSIS
+  —————————————————————————————————————————— */
+  analyzeBtn.addEventListener('click', runAnalysis);
+
+  async function runAnalysis() {
+    if (!currentFile) return;
+    setLoadingState(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', currentFile);
+      const r = await fetch(`${BACKEND_URL}/predict?include_gradcam=true`, {
+        method: 'POST',
+        body: fd,
+        signal: AbortSignal.timeout(60000),
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({ detail: r.statusText }));
+        throw new Error(err.detail || `HTTP ${r.status}`);
+      }
+      const data = await r.json();
+      const reportId = `DR-${uuid8()}`;
+      const ts = new Date().toUTCString().replace(' GMT', ' UTC');
+      latestPrediction = { data, reportId, ts, file: currentFile, fileURL: currentFileURL };
+      renderResult(latestPrediction);
+      addHistory(latestPrediction);
+      showToast(`Analysis complete — Grade ${data.predicted_grade}: ${data.predicted_label}`, 'success');
+    } catch (e) {
+      showToast(`Error: ${e.message}`, 'error', 5000);
+    } finally {
+      setLoadingState(false);
+    }
+  }
+
+  function setLoadingState(loading) {
+    analyzeBtn.disabled = loading;
+    btnSpinner.style.display = loading ? 'block' : 'none';
+    btnLabel.textContent = loading ? 'Analysing…' : 'Run DR Screening Analysis';
+  }
+
+  /* ——————————————————————————————————————————
+     RENDER RESULTS
+  —————————————————————————————————————————— */
+  function renderResult({ data, reportId, ts }) {
+    const grade = data.predicted_grade;
+    const meta = SEVERITY[grade];
+
+    // Grade pill
+    const pill = $('gradePill');
+    pill.style.background = meta.bg;
+    pill.style.color = meta.color;
+    pill.textContent = `Grade ${grade} — ${data.predicted_label}`;
+    $('reportId').textContent = reportId;
+    $('clinicalMeaning').textContent = data.clinical_meaning;
+    $('confidenceScore').textContent = `${(data.confidence * 100).toFixed(2)}%`;
+    $('predTimestamp').textContent = ts;
+
+    // Probability bars
+    const probSection = $('probSection');
+    probSection.innerHTML = '<h4>Class Probability Distribution</h4>';
+    SEVERITY.forEach((s, i) => {
+      const pct = ((data.probabilities[s.label] || 0) * 100).toFixed(2);
+      probSection.insertAdjacentHTML('beforeend', `
+        <div class="prob-row">
+          <div class="prob-label">
+            <span>Grade ${i}: ${s.label}</span>
+            <span>${pct}%</span>
+          </div>
+          <div class="prob-track">
+            <div class="prob-fill" style="width:${Math.min(parseFloat(pct),100)}%;background:${s.color};"></div>
+          </div>
+        </div>
+      `);
+    });
+
+    emptyResult.style.display = 'none';
+    resultPanel.style.display = 'block';
+
+    // PDF button
+    const pdfBtn = $('downloadPdfBtn');
+    pdfBtn.disabled = false;
+    pdfBtn.onclick = () => generateAndDownloadPDF();
+
+    // Grad-CAM
+    if (data.gradcam_base64) {
+      $('origImgGradcam').src = latestPrediction.fileURL;
+      $('gradcamImg').src = `data:image/png;base64,${data.gradcam_base64}`;
+      gradcamSection.style.display = 'block';
+    }
+  }
+
+  /* ——————————————————————————————————————————
+     INLINE PDF GENERATION (via backend report endpoint, or fallback HTML)
+  —————————————————————————————————————————— */
+  async function generateAndDownloadPDF() {
+    if (!latestPrediction) return;
+    const { data, reportId, ts, file } = latestPrediction;
+    const btn = $('downloadPdfBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ Generating PDF…';
+
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const r = await fetch(`${BACKEND_URL}/report?include_gradcam=true&report_id=${reportId}&timestamp_utc=${encodeURIComponent(ts)}`, {
+        method: 'POST',
+        body: fd,
+        signal: AbortSignal.timeout(60000),
+      });
+      if (r.ok) {
+        const blob = await r.blob();
+        triggerDownload(blob, `${reportId}_DR_Report.pdf`);
+        return;
+      }
+    } catch (_) { /* fall through */ }
+
+    // Fallback: generate printable HTML page
+    generatePrintablePDF(data, reportId, ts);
+    btn.disabled = false;
+    btn.textContent = '⬇ Download PDF Screening Report';
+  }
+
+  function generatePrintablePDF(data, reportId, ts) {
+    const grade = data.predicted_grade;
+    const meta = SEVERITY[grade];
+    const probRows = SEVERITY.map((s, i) =>
+      `<tr>
+        <td>Grade ${i}</td>
+        <td>${s.label}</td>
+        <td>${((data.probabilities[s.label]||0)*100).toFixed(2)}%</td>
+      </tr>`
+    ).join('');
+
+    const gradcamSection = data.gradcam_base64
+      ? `<div class="section-title">Grad-CAM Attention Overlay</div>
+         <img src="data:image/png;base64,${data.gradcam_base64}" style="max-width:320px;border-radius:6px;" />`
+      : '';
+
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/>
+    <title>${reportId} DR Report</title>
+    <style>
+      body{font-family:sans-serif;max-width:760px;margin:0 auto;padding:32px;color:#1E293B;}
+      h1{font-size:1.4rem;color:#0F172A;}
+      .disc{background:#FEF2F2;border-left:4px solid #DC2626;padding:10px 14px;font-size:.85rem;color:#7F1D1D;margin:16px 0;}
+      table{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:12px;}
+      th,td{padding:8px 12px;border:1px solid #E2E8F0;text-align:left;}
+      thead{background:#F1F5F9;}
+      .grade{display:inline-block;padding:4px 14px;border-radius:999px;font-weight:700;background:${meta.bg};color:${meta.color};}
+      .section-title{font-size:1rem;font-weight:700;margin-top:22px;margin-bottom:8px;color:#0F766E;}
+    </style></head><body>
+    <h1>Diabetic Retinopathy AI Screening Report</h1>
+    <p>Report ID: <strong>${reportId}</strong> &nbsp;|&nbsp; Generated (UTC): <strong>${ts}</strong></p>
+    <div class="disc"><strong>EDUCATIONAL USE ONLY — NOT FOR CLINICAL DIAGNOSIS.</strong><br/>
+    Aldahmashi/DR-EfficientNetB0, 72% APTOS 2019 validation accuracy. Not clinically validated.</div>
+
+    <div class="section-title">Prediction Summary</div>
+    <table><tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Predicted Grade</td><td><span class="grade">Grade ${grade} — ${data.predicted_label}</span></td></tr>
+    <tr><td>Clinical Meaning</td><td>${data.clinical_meaning}</td></tr>
+    <tr><td>Confidence</td><td>${(data.confidence*100).toFixed(2)}%</td></tr>
+    <tr><td>Model</td><td>${data.model_id}</td></tr>
+    </table>
+
+    <div class="section-title">Class Probabilities</div>
+    <table><thead><tr><th>Grade</th><th>Severity</th><th>Probability</th></tr></thead>
+    <tbody>${probRows}</tbody></table>
+
+    ${gradcamSection}
+
+    <p style="margin-top:24px;font-size:.8rem;color:#94A3B8;">
+    Model trained on APTOS 2019. Limitations: class imbalance, boundary confusion between adjacent grades.
+    No uploaded images are stored permanently by the server.
+    </p>
+    <script>window.onload = () => window.print();<\/script>
+    </body></html>`;
+
+    const blob = new Blob([html], { type: 'text/html' });
+    const win = window.open('');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+    } else {
+      triggerDownload(blob, 'DR_Report.html');
+    }
+  }
+
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    $('downloadPdfBtn').disabled = false;
+    $('downloadPdfBtn').textContent = '⬇ Download PDF Screening Report';
+  }
+
+  /* ——————————————————————————————————————————
+     SESSION HISTORY
+  —————————————————————————————————————————— */
+  function addHistory({ data, reportId, ts, file }) {
+    sessionHistory.unshift({
+      reportId,
+      ts,
+      filename: file.name,
+      grade: `Grade ${data.predicted_grade}`,
+      label: data.predicted_label,
+      confidence: `${(data.confidence * 100).toFixed(1)}%`,
+    });
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const tbody = $('historyBody');
+    tbody.innerHTML = sessionHistory.map(h => `
+      <tr>
+        <td>${h.reportId}</td>
+        <td>${h.ts}</td>
+        <td>${h.filename}</td>
+        <td>${h.grade}</td>
+        <td>${h.label}</td>
+        <td>${h.confidence}</td>
+      </tr>
+    `).join('');
+    historySection.style.display = sessionHistory.length ? 'block' : 'none';
+  }
+
+  $('clearHistBtn').addEventListener('click', () => {
+    sessionHistory = [];
+    $('historyBody').innerHTML = '';
+    historySection.style.display = 'none';
+    emptyResult.style.display = 'block';
+    resultPanel.style.display = 'none';
+    gradcamSection.style.display = 'none';
+    latestPrediction = null;
+    preview.style.display = 'none';
+    fileInfo.style.display = 'none';
+    analyzeBtn.disabled = true;
+    currentFile = null;
+    if (currentFileURL) URL.revokeObjectURL(currentFileURL);
+    currentFileURL = null;
+  });
+
+  /* ——————————————————————————————————————————
+     SEVERITY LEGEND
+  —————————————————————————————————————————— */
+  const legendGrid = $('legendGrid');
+  SEVERITY.forEach(s => {
+    legendGrid.insertAdjacentHTML('beforeend', `
+      <div class="legend-card">
+        <div class="legend-pill" style="background:${s.bg};color:${s.color};">
+          Grade ${s.grade}: ${s.label}
+        </div>
+        <div class="legend-meaning">${s.meaning}</div>
+      </div>
+    `);
+  });
+
+  /* ——————————————————————————————————————————
+     BOOT
+  —————————————————————————————————————————— */
+  checkHealth();
+</script>
+</body>
+</html>

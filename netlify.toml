@@ -1,0 +1,23 @@
+# Netlify configuration for Diabetic Retinopathy Detection static frontend.
+# Publish directory = netlify/   (the folder containing index.html)
+[build]
+  publish = "netlify"
+  command = ""          # No build step needed — pure static HTML/CSS/JS
+
+# ── Security Headers ──────────────────────────────────────────────────────────
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-XSS-Protection = "1; mode=block"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    # Adjust CSP connect-src when you know the backend URL:
+    Content-Security-Policy = "default-src 'self'; connect-src 'self' https:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline';"
+
+# ── SPA fallback (single-page app — all 404s served from index.html) ─────────
+[[redirects]]
+  from = "/*"
+  to   = "/index.html"
+  status = 200

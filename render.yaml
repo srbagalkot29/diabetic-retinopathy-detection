@@ -6,14 +6,23 @@ services:
     dockerfilePath: ./Dockerfile
     plan: free
     healthCheckPath: /health
+    autoDeploy: false   # set to true when using GitHub CD
     envVars:
       - key: HF_MODEL_ID
         value: Aldahmashi/DR-EfficientNetB0
       - key: HF_MODEL_FILENAME
         value: final_model.keras
       - key: ALLOWED_ORIGINS
+        # Set to your Netlify URL after deployment, e.g. https://my-dr-site.netlify.app
+        # Use * during initial testing
         value: "*"
       - key: MAX_IMAGE_SIZE_MB
         value: "10"
       - key: API_KEY
+        # Optionally set a secret API key — leave empty for no auth
         sync: false
+      - key: HF_TOKEN
+        # Optional Hugging Face token for private or gated models
+        sync: false
+      - key: PORT
+        value: "8000"

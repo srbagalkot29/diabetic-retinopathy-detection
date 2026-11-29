@@ -1,15 +1,64 @@
-.venv/
+# Python
 __pycache__/
 *.pyc
-.env
-.streamlit/secrets.toml
-.pytest_cache/
-*.keras
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+
+# TensorFlow / Keras / HF cache
 *.h5
-PortableGit/
+*.keras
+*.pb
+.cache/
+.hf_cache/
+
+# Node / frontend
+dr-frontend/node_modules/
+dr-frontend/dist/
+.pnp
+.pnp.js
+
+# Env / secrets
+.env
+.env.local
+.env.production
+backend/.env
+frontend/.env
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Large files
+*.exe
+*.7z
+*.zip
 PortableGit-*.exe
-dataset/
-*.pt
-*.pth
-*.onnx
-*.safetensors
+PortableGit/
+
+# Data / models (never commit)
+*.h5
+*.pkl
+*.npy
+data/
+datasets/
+
+# Logs
+*.log
+logs/
+
+# pytest
+.pytest_cache/

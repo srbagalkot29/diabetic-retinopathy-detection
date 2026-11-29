@@ -5,13 +5,16 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 from typing import Optional
+from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 from app.config import Settings, get_settings
 from app.model_service import DR_CLASSES, DRModelService, INPUT_SIZE
+from app.pdf_report import generate_pdf_report
 
 logging.basicConfig(
     level=logging.INFO,
@@ -159,3 +162,51 @@ async def predict_dr(
         ) from exc
 
     return PredictionResponse(**result)
+
+
+@app.post(
+    "/report",
+    response_class=Response,
+    dependencies=[Depends(verify_api_key)],
+    summary="Generate a PDF screening report from a retinal fundus image",
+)
+async def generate_report(
+    file: UploadFile = File(..., description="Retinal fundus image (JPG, PNG, WEBP)"),
+    include_gradcam: bool = Query(default=True),
+    report_id: str = Query(default="DR-REPORT"),
+    timestamp_utc: str = Query(default=""),
+    service: DRModelService = Depends(get_model_service),
+) -> Response:
+    """Run inference and return a downloadable PDF screening report."""
+    content_type = (file.content_type or "").lower()
+    if content_type not in settings.allowed_content_types:
+        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                            detail=f"Unsupported file type '{content_type}'.")
+
+    max_bytes = settings.max_image_size_bytes
+    image_bytes = await file.read(max_bytes + 1)
+    if not image_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty file.")
+    if len(image_bytes) > max_bytes:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                            detail=f"Image exceeds {settings.max_image_size_mb} MB limit.")
+
+    try:
+        result = service.predict(image_bytes=image_bytes, include_gradcam=include_gradcam)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    if not timestamp_utc:
+        timestamp_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+    pdf_bytes = generate_pdf_report(
+        prediction=result,
+        original_image_bytes=image_bytes,
+        report_id=report_id,
+        timestamp_utc=timestamp_utc,
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{report_id}_DR_Report.pdf"'},
+    )
